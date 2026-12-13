@@ -40,6 +40,7 @@
       <button class="back" data-go="menu">‹ Back</button>
       <h2>Play online</h2>
       <p class="sub">Host a lobby and share the code, or enter a friend’s code.</p>
+      <p class="sub">Playing as <b id="whoName"></b> · <button id="renameBtn" class="linkbtn">change</button></p>
       <div class="split">
         <div>
           <h3>Host a lobby</h3>
@@ -70,7 +71,7 @@
   <!-- GAME -->
   <section id="game" class="screen">
     <main class="app">
-      <header><h1>Neon Chess</h1><p id="info"></p><p id="status" aria-live="polite"></p></header>
+      <header><h1>Neon Chess</h1><p id="info"></p><p id="players"></p><p id="link" hidden></p><p id="status" aria-live="polite"></p></header>
       <div class="play">
         <div class="tray b" id="trayB" title="Black pieces captured"></div>
         <div id="board"></div>
@@ -90,6 +91,9 @@
     </main>
   </section>
 
+  <div id="nameDlg" class="overlay" hidden><div class="card small"><h2>Display name</h2><p class="sub">Optional. Your opponent will see it.</p>
+    <input id="nameIn" maxlength="14" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Display name">
+    <button id="nameOk" class="big">Continue</button><button id="nameSkip">Skip</button></div></div>
   <div id="promo" class="overlay" hidden><div class="card small"><h2>Promote pawn to</h2><div id="promoBtns"></div></div></div>
   <div id="end" class="overlay" hidden>
     <div class="card small"><h2 id="endText"></h2>

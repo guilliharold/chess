@@ -6,10 +6,14 @@
   const GLYPH = { K:'♚', Q:'♛', R:'♜', B:'♝', N:'♞', P:'♟' }, START = { Q:1, R:2, B:2, N:2, P:8 };
   const LEVEL_NAME = { 1:'Easy', 2:'Medium', 3:'Hard' };
   const cfg = { level:'2', side:'w', oside:'r' };
-  const online = { host:false, code:'', again:false, remote:false };
-  let mode = 'ai', state, past, moveLog, sel, targets, lastMove, busy, aiTimer, me, flipped, over, result;
+  const online = { host:false, code:'', again:false, remote:false, oppName:'' };
+  let mode = 'ai', state, past, moveLog, sel, targets, lastMove, busy, aiTimer, me, flipped, over, result, lastSeen = 0, pendingNext = null;
   const boardEl = $('board'), statusEl = $('status'), movesEl = $('moves');
   const opp = c => c === 'w' ? 'b' : 'w', pickSide = s => s === 'r' ? (Math.random() < .5 ? 'w' : 'b') : s;
+  const myName = () => { try { return localStorage.getItem('nc_name') || ''; } catch (e) { return ''; } };
+  const cleanName = s => String(s || '').replace(/[<>]/g, '').trim().slice(0, 14);
+  const oppLabel = () => mode === 'online' ? (online.oppName || 'Opponent') : 'Computer';
+  const readCode = () => $('codeIn').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   const msg = t => { $('olMsg').textContent = t; };
 
   window.addEventListener('error', e => { statusEl.textContent = 'Error: ' + e.message; });
@@ -19,6 +23,7 @@
     if (id === 'menu' || id === 'aiSetup' || id === 'help') { Net.close(); clearTimeout(aiTimer); resetLobby(); }
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
     document.body.classList.toggle('retro', id !== 'game');
+    if (id === 'online') showWho();
     if (id === 'game') Attract.stop(); else { Attract.start(); showWins(); }
     const f = $(id).querySelector(id === 'menu' ? '.menu-btn' : 'button:not(.back)');
     if (id !== 'game' && f) f.focus({ preventScroll: true });
@@ -28,6 +33,7 @@
   document.querySelectorAll('.menu-btn').forEach(b => b.addEventListener('mouseenter', () => b.focus()));
   // Keyboard: arrows move through menu items, Escape goes back.
   document.addEventListener('keydown', e => {
+    if (!$('nameDlg').hidden) { if (e.key === 'Escape') saveName(true); return; }
     const scr = document.querySelector('.screen.active'); if (!scr || scr.id === 'game') return;
     if (e.key === 'Escape' && scr.id !== 'menu') return show('menu');
     const dir = { ArrowDown:1, ArrowRight:1, ArrowUp:-1, ArrowLeft:-1 }[e.key]; if (!dir) return;
@@ -58,7 +64,7 @@
     $('end').hidden = true; $('promo').hidden = true;
     const on = mode === 'online';
     $('undoBtn').hidden = $('restartBtn').hidden = on; $('resignBtn').hidden = !on;
-    $('info').textContent = (on ? `Online · Lobby ${online.code}` : `vs Computer (${LEVEL_NAME[cfg.level]})`) + ` · You play ${me === 'w' ? 'White' : 'Black'}`;
+    lastSeen = Date.now();
     show('game'); render(); maybeAI();
   }
   const startAI = () => { mode = 'ai'; startGame(pickSide(cfg.side)); };
@@ -85,7 +91,15 @@
     }, 600);
   }
 
+  function updateInfo() {
+    const on = mode === 'online', nm = c => c === me ? (myName() || 'You') : on ? (online.oppName || 'Opponent') : 'Computer';
+    $('info').textContent = on ? `Online · Lobby ${online.code}` : `vs Computer (${LEVEL_NAME[cfg.level]})`;
+    $('players').textContent = `${nm('w')} (White) vs ${nm('b')} (Black)`;
+    $('link').hidden = !on;
+  }
+
   function render() {
+    updateInfo();
     const st = status(state), mine = state.turn === me, king = st.check ? state.board.indexOf(state.turn + 'K') : -1;
     cells.forEach((el, d) => {
       const i = flipped ? 63 - d : d, p = state.board[i], t = targets.find(m => m.to === i);
@@ -96,9 +110,9 @@
       el.setAttribute('aria-label', sqName(i) + (p ? ' ' + (p[0] === 'w' ? 'white ' : 'black ') + p[1] : ''));
       el.innerHTML = p ? `<span class="pc ${p[0]}">${GLYPH[p[1]]}</span>` : '';
     });
-    if (st.over && !over) endGame(st.stale ? 'Draw by stalemate' : mine ? 'Checkmate. You lose.' : 'Checkmate. You win!');
-    statusEl.textContent = result || (busy ? 'Computer is thinking…' : st.check ? (mine ? 'You are in check' : 'Opponent is in check')
-      : mine ? 'Your move' : mode === 'ai' ? 'Computer’s move' : 'Opponent’s move');
+    if (st.over && !over) endGame(st.stale ? 'Draw by stalemate' : mine ? `Checkmate. ${oppLabel()} wins.` : 'Checkmate. You win!');
+    statusEl.textContent = result || (busy ? 'Computer is thinking…' : st.check ? (mine ? 'You are in check' : `${oppLabel()} is in check`)
+      : mine ? 'Your move' : `${oppLabel()}’s move`);
     const lb = lost('b'), lw = lost('w'), diff = lb.worth - lw.worth;
     $('trayB').innerHTML = lb.out + (diff > 0 ? `<small>+${Math.round(diff)}</small>` : '');
     $('trayW').innerHTML = lw.out + (diff < 0 ? `<small>+${Math.round(-diff)}</small>` : '');
@@ -127,7 +141,7 @@
   function play(m, remote) {
     const n = make(state, m);
     moveLog.push(san(state, m, n)); past.push({ state, lastMove });
-    if (mode === 'online' && !remote) Net.send({ t:'move', m:{ from:m.from, to:m.to, promo:m.promo } });
+    if (mode === 'online' && !remote) Net.send({ t:'move', m:{ from:m.from, to:m.to, promo:m.promo || null } });
     state = n; lastMove = m; sel = null; targets = [];
     render(); maybeAI();
   }
@@ -145,30 +159,37 @@
 
   /* ---------- online ---------- */
   function onNet(d) {
-    if (!d) return;
-    if (d.t === 'start') { mode = 'online'; online.host = false; startGame(d.you); }
-    else if (d.t === 'move' && !over && state.turn !== me && d.m && state.board[d.m.from] && state.board[d.m.from][0] === state.turn) {
-      const m = legal(state, d.m.from).find(x => x.to === d.m.to && x.promo === d.m.promo);
-      if (m) play(m, true);
+    if (!d || typeof d !== 'object') return;
+    lastSeen = Date.now();
+    if (d.t === 'start') {
+      mode = 'online'; online.host = false; online.oppName = cleanName(d.name);
+      Net.send({ t:'name', name:myName() }); startGame(d.you);
     }
-    else if (d.t === 'resign' && !over) { endGame('Opponent resigned. You win!'); render(); }
+    else if (d.t === 'name') { online.oppName = cleanName(d.name); if ($('game').classList.contains('active')) render(); }
+    else if (d.t === 'move' && !over && d.m && state.turn !== me) {
+      const from = Number(d.m.from), to = Number(d.m.to), promo = d.m.promo || null;
+      if (state.board[from] && state.board[from][0] === state.turn) {
+        const m = legal(state, from).find(x => x.to === to && (x.promo || null) === promo);
+        if (m) play(m, true);
+      }
+    }
+    else if (d.t === 'resign' && !over) { endGame(`${oppLabel()} resigned. You win!`); render(); }
     else if (d.t === 'again') { online.remote = true; tryRematch(); }
   }
   function onNetClosed() {
-    if ($('game').classList.contains('active')) { if (!over) { endGame('Opponent left the game.'); render(); } else $('againBtn').hidden = true; }
+    if ($('game').classList.contains('active')) { if (!over) { endGame(`${oppLabel()} left the game.`); render(); } else $('againBtn').hidden = true; }
     else { msg('Connection lost.'); resetLobby(); }
   }
   function createLobby() {
-    $('createBtn').disabled = $('joinBtn').disabled = true; msg('Creating lobby…'); online.host = true;
+    $('createBtn').disabled = $('joinBtn').disabled = true; msg('Creating lobby…'); online.host = true; online.oppName = '';
     Net.host({
       ready: code => { online.code = code; $('lobbyCode').textContent = code; $('copyBtn').textContent = 'Copy code'; $('lobby').hidden = false; msg('Waiting for an opponent to join…'); },
-      connected: () => { mode = 'online'; const mineCol = pickSide(cfg.oside); Net.send({ t:'start', you:opp(mineCol) }); startGame(mineCol); },
+      connected: () => { mode = 'online'; const mineCol = pickSide(cfg.oside); Net.send({ t:'start', you:opp(mineCol), name:myName() }); startGame(mineCol); },
       data: onNet, closed: onNetClosed, error: e => { msg(e); resetLobby(); msg(e); }
     });
   }
   function joinLobby() {
-    const code = $('codeIn').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    if (code.length < 5) return msg('Enter the 5-character code.');
+    const code = readCode(); online.oppName = '';
     $('createBtn').disabled = $('joinBtn').disabled = true; msg('Connecting…'); online.host = false; online.code = code;
     Net.join(code, { connected: () => msg('Connected. Waiting for the host to start…'), data: onNet, closed: onNetClosed, error: e => { resetLobby(); msg(e); } });
   }
@@ -187,10 +208,33 @@
   $('viewBtn').addEventListener('click', () => { $('end').hidden = true; });
   $('menuBtn').addEventListener('click', () => show('menu'));
   $('endMenuBtn').addEventListener('click', () => show('menu'));
-  $('createBtn').addEventListener('click', createLobby);
-  $('joinBtn').addEventListener('click', joinLobby);
+  /* optional display name, asked once the first time someone goes online */
+  const named = () => { try { return localStorage.getItem('nc_named') === '1'; } catch (e) { return false; } };
+  const showWho = () => { $('whoName').textContent = myName() || 'no name'; };
+  function openName(next) { pendingNext = next; $('nameIn').value = myName(); $('nameDlg').hidden = false; $('nameIn').focus(); }
+  function saveName(skip) {
+    try { localStorage.setItem('nc_name', skip ? myName() : cleanName($('nameIn').value)); localStorage.setItem('nc_named', '1'); } catch (e) {}
+    $('nameDlg').hidden = true; showWho();
+    const n = pendingNext; pendingNext = null; if (n) n();
+  }
+  const askName = next => named() ? next() : openName(next);
+  const tryJoin = () => readCode().length < 5 ? msg('Enter the 5-character code.') : askName(joinLobby);
+  $('createBtn').addEventListener('click', () => askName(createLobby));
+  $('joinBtn').addEventListener('click', tryJoin);
+  $('nameOk').addEventListener('click', () => saveName(false));
+  $('nameSkip').addEventListener('click', () => saveName(true));
+  $('nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') saveName(false); });
+  $('renameBtn').addEventListener('click', () => openName(null));
+  showWho();
+  // Heartbeat: shows whether the other player is still reachable.
+  setInterval(() => {
+    if (mode !== 'online' || !$('game').classList.contains('active')) return;
+    Net.send({ t:'ping' });
+    const live = Net.connected() && Date.now() - lastSeen < 12000;
+    $('link').textContent = live ? '● Live' : '○ No signal'; $('link').className = live ? 'ok' : 'bad';
+  }, 3000);
   $('codeIn').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
-  $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') joinLobby(); });
+  $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') tryJoin(); });
   $('copyBtn').addEventListener('click', () => {
     const done = () => { $('copyBtn').textContent = 'Copied'; };
     navigator.clipboard ? navigator.clipboard.writeText(online.code).then(done, done) : done();

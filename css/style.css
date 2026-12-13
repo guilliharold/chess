@@ -102,3 +102,10 @@ body.retro .big.alt{background:#000;color:#fff;border:3px solid var(--mag);box-s
 #copyBtn{padding:10px 14px;background:#000;color:#fff;border:3px solid #fff;font-size:.6rem;text-transform:uppercase}
 #olMsg{min-height:1.6em;margin-top:18px;font-size:.58rem;line-height:1.8;color:var(--mag)}
 #info{opacity:.7;font-size:.9rem;margin-top:2px}
+#players{font-size:1rem;margin-top:2px}
+#link{font-size:.85rem;margin-top:2px}#link.ok{color:#5dff9a}#link.bad{color:#ff5c7a}
+.linkbtn{background:none;border:0;color:var(--yel);font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+.sub b{color:#fff;font-weight:400}
+#nameIn{width:100%;margin-top:16px;padding:13px 8px;text-align:center;font-family:inherit;font-size:.8rem;text-transform:none;color:#fff;background:#000;border:3px solid #fff;border-radius:0}
+#nameIn:focus{outline:none;border-color:var(--yel)}
+body.retro .overlay .card button:not(.big){border-radius:0;border:3px solid #fff;background:#000;color:#fff;font-size:.62rem;text-transform:uppercase}
