@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Neon Chess</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="retro">
+  <canvas id="attract" aria-hidden="true"></canvas>
+  <div class="hud"><span>Wins <b id="wins">000</b></span><span>Credit <b>01</b></span></div>
+
+  <!-- MAIN MENU -->
+  <section id="menu" class="screen active">
+    <div class="menu">
+      <h1 class="wordmark"><span class="n">Neon</span><span class="c">Chess</span></h1>
+      <button class="menu-btn" data-go="aiSetup">Play vs Computer<small>Easy, medium or hard</small></button>
+      <button class="menu-btn" data-go="online">Play online<small>Host or join with a code</small></button>
+      <button class="menu-btn" data-go="help">How to play<small>Controls and rules</small></button>
+      <p class="press">Press up, down and enter</p>
+    </div>
+  </section>
+
+  <!-- COMPUTER SETUP -->
+  <section id="aiSetup" class="screen">
+    <div class="card">
+      <button class="back" data-go="menu">‹ Back</button>
+      <h2>Play vs Computer</h2>
+      <h3>Difficulty</h3>
+      <div class="seg" data-key="level"><button data-v="1">Easy</button><button class="on" data-v="2">Medium</button><button data-v="3">Hard</button></div>
+      <h3>Play as</h3>
+      <div class="seg" data-key="side"><button class="on" data-v="w">White</button><button data-v="b">Black</button><button data-v="r">Random</button></div>
+      <button id="startAI" class="big">Start game</button>
+    </div>
+  </section>
+
+  <!-- ONLINE LOBBY -->
+  <section id="online" class="screen">
+    <div class="card wide">
+      <button class="back" data-go="menu">‹ Back</button>
+      <h2>Play online</h2>
+      <p class="sub">Host a lobby and share the code, or enter a friend’s code.</p>
+      <div class="split">
+        <div>
+          <h3>Host a lobby</h3>
+          <div class="seg" data-key="oside"><button data-v="w">White</button><button data-v="b">Black</button><button class="on" data-v="r">Random</button></div>
+          <button id="createBtn" class="big">Create lobby</button>
+        </div>
+        <div>
+          <h3>Join a lobby</h3>
+          <input id="codeIn" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Lobby code">
+          <button id="joinBtn" class="big alt">Join lobby</button>
+        </div>
+      </div>
+      <div id="lobby" hidden><p class="sub">Your lobby code</p><div id="lobbyCode"></div><button id="copyBtn">Copy code</button></div>
+      <p id="olMsg" role="status"></p>
+    </div>
+  </section>
+
+  <!-- HOW TO PLAY -->
+  <section id="help" class="screen">
+    <div class="card">
+      <button class="back" data-go="menu">‹ Back</button>
+      <h2>How to play</h2>
+      <p class="sub" style="line-height:1.6;text-align:left">Click one of your pieces to see its legal moves: dots are moves and rings are captures. Click a highlighted square to move. Castling, en passant and promotion all work. White moves first.<br><br>Online games are peer to peer: the host shares the five-letter code and the guest enters it.</p>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section id="game" class="screen">
+    <main class="app">
+      <header><h1>Neon Chess</h1><p id="info"></p><p id="status" aria-live="polite"></p></header>
+      <div class="play">
+        <div class="tray b" id="trayB" title="Black pieces captured"></div>
+        <div id="board"></div>
+        <div class="tray w" id="trayW" title="White pieces captured"></div>
+      </div>
+      <aside class="panel">
+        <div class="btns">
+          <button id="undoBtn">Undo move</button>
+          <button id="resignBtn" hidden>Resign</button>
+          <button id="flipBtn">Flip board</button>
+          <button id="restartBtn">Restart</button>
+          <button id="menuBtn">Main menu</button>
+        </div>
+        <h3>Moves</h3>
+        <ol id="moves"></ol>
+      </aside>
+    </main>
+  </section>
+
+  <div id="promo" class="overlay" hidden><div class="card small"><h2>Promote pawn to</h2><div id="promoBtns"></div></div></div>
+  <div id="end" class="overlay" hidden>
+    <div class="card small"><h2 id="endText"></h2>
+      <button id="againBtn" class="big">Play again</button>
+      <button id="endMenuBtn">Main menu</button>
+      <button id="viewBtn">View board</button>
+    </div>
+  </div>
+
+  <script src="js/vendor/peerjs.min.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/attract.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
