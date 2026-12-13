@@ -30,6 +30,8 @@
       <div class="seg" data-key="level"><button data-v="1">Easy</button><button class="on" data-v="2">Medium</button><button data-v="3">Hard</button></div>
       <h3>Play as</h3>
       <div class="seg" data-key="side"><button class="on" data-v="w">White</button><button data-v="b">Black</button><button data-v="r">Random</button></div>
+      <h3>Time per move</h3>
+      <div class="seg" data-key="limit"><button data-v="0">Off</button><button data-v="15">15s</button><button data-v="30">30s</button><button class="on" data-v="60">60s</button></div>
       <button id="startAI" class="big">Start game</button>
     </div>
   </section>
@@ -45,6 +47,8 @@
         <div>
           <h3>Host a lobby</h3>
           <div class="seg" data-key="oside"><button data-v="w">White</button><button data-v="b">Black</button><button class="on" data-v="r">Random</button></div>
+          <h3>Time per move</h3>
+          <div class="seg" data-key="olimit"><button data-v="0">Off</button><button data-v="15">15s</button><button data-v="30">30s</button><button class="on" data-v="60">60s</button></div>
           <button id="createBtn" class="big">Create lobby</button>
         </div>
         <div>
@@ -71,26 +75,31 @@
   <!-- GAME -->
   <section id="game" class="screen">
     <main class="app">
-      <header><h1>Neon Chess</h1><p id="info"></p><p id="players"></p><p id="link" hidden></p><p id="status" aria-live="polite"></p></header>
+      <header><h1>Neon Chess</h1><p id="info"></p><p id="link" hidden></p><p id="status" aria-live="polite"></p></header>
       <div class="play">
-        <div class="tray b" id="trayB" title="Black pieces captured"></div>
+        <div class="pcard" id="cardTop"><div class="pname"></div><div class="pclock"></div><div class="ptray"></div><i class="bar"></i></div>
         <div id="board"></div>
-        <div class="tray w" id="trayW" title="White pieces captured"></div>
+        <div class="pcard" id="cardBot"><div class="pname"></div><div class="pclock"></div><div class="ptray"></div><i class="bar"></i></div>
       </div>
       <aside class="panel">
-        <div class="btns">
-          <button id="undoBtn">Undo move</button>
-          <button id="resignBtn" hidden>Resign</button>
-          <button id="flipBtn">Flip board</button>
-          <button id="restartBtn">Restart</button>
-          <button id="menuBtn">Main menu</button>
-        </div>
+        <div class="btns"><button id="menuOpen">☰ Menu</button><button id="flipBtn">⇅ Flip</button></div>
         <h3>Moves</h3>
         <ol id="moves"></ol>
       </aside>
     </main>
   </section>
 
+  <div id="gmenu" class="overlay" hidden><div class="card small gm">
+    <h2>Game menu</h2>
+    <div class="menu">
+      <button class="menu-btn" id="resumeBtn">Resume</button>
+      <button class="menu-btn" id="undoBtn">Undo move</button>
+      <button class="menu-btn" id="restartBtn">Restart</button>
+      <button class="menu-btn" id="resignBtn">Resign</button>
+      <button class="menu-btn" id="menuBtn">Main menu</button>
+    </div>
+    <p class="sub" id="gmNote" hidden>The clock keeps running in online games.</p>
+  </div></div>
   <div id="nameDlg" class="overlay" hidden><div class="card small"><h2>Display name</h2><p class="sub">Optional. Your opponent will see it.</p>
     <input id="nameIn" maxlength="14" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Display name">
     <button id="nameOk" class="big">Continue</button><button id="nameSkip">Skip</button></div></div>

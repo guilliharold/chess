@@ -1,4 +1,4 @@
-:root{--ink:#120d2b;--deep:#241a55;--sq-light:#3a3178;--sq-dark:#262056;--cyan:#41f0ff;--pink:#ff5ad6;--text:#ece9ff}
+:root{--bs:max(300px,min(90vw,560px,calc(100vh - 372px)));--ink:#120d2b;--deep:#241a55;--sq-light:#3a3178;--sq-dark:#262056;--cyan:#41f0ff;--pink:#ff5ad6;--text:#ece9ff}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 body{min-height:100vh;font-family:"Segoe UI",system-ui,sans-serif;color:var(--text);
@@ -32,7 +32,7 @@ header h1{font-size:2rem}
 #status{margin-top:4px;font-size:1.1rem;min-height:1.5em}
 .play{grid-area:play}
 #board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));
-  width:min(90vw,560px);height:min(90vw,560px);border-radius:14px;overflow:hidden;
+  width:var(--bs);height:var(--bs);border-radius:14px;overflow:hidden;
   box-shadow:0 0 0 2px #ffffff18,0 0 50px -10px var(--cyan),0 0 50px -10px var(--pink)}
 .sq{position:relative;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;border:0;padding:0;display:grid;place-items:center;
   font-size:clamp(28px,7vw,52px);line-height:1}
@@ -109,3 +109,26 @@ body.retro .big.alt{background:#000;color:#fff;border:3px solid var(--mag);box-s
 #nameIn{width:100%;margin-top:16px;padding:13px 8px;text-align:center;font-family:inherit;font-size:.8rem;text-transform:none;color:#fff;background:#000;border:3px solid #fff;border-radius:0}
 #nameIn:focus{outline:none;border-color:var(--yel)}
 body.retro .overlay .card button:not(.big){border-radius:0;border:3px solid #fff;background:#000;color:#fff;font-size:.62rem;text-transform:uppercase}
+/* ---- in-game HUD: player cards, clocks, move table, game menu ---- */
+.pcard{position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;width:var(--bs);padding:10px 14px 12px;margin:10px 0;
+  border-radius:12px;background:#ffffff0d;border:1px solid #ffffff1c;overflow:hidden;transition:box-shadow .2s,border-color .2s}
+.pcard.turn{border-color:var(--cyan);box-shadow:0 0 22px -6px var(--cyan)}
+.pcard.b.turn{border-color:var(--pink);box-shadow:0 0 22px -6px var(--pink)}
+.pname{font-weight:700;font-size:1.05rem}.pname small{opacity:.6;font-weight:400;margin-left:8px;font-size:.8rem}
+.pclock{font:700 1.5rem/1 ui-monospace,Consolas,monospace;min-width:3.2em;text-align:right}
+.pclock.idle{opacity:.4}.pclock.low{color:#ff5c7a;animation:blink .8s steps(1) infinite}
+.ptray{grid-column:1/3;min-height:26px;font-size:20px;letter-spacing:1px}
+.ptray small{font-size:.8rem;margin-left:8px}
+.ptray .w{color:#f6f7ff;text-shadow:0 0 8px var(--cyan)}.ptray .b{color:var(--pink);text-shadow:0 0 8px #ff5ad688}
+.bar{position:absolute;left:0;bottom:0;height:3px;background:var(--cyan);width:0;transition:width .25s linear}
+.pcard.b .bar{background:var(--pink)}
+.btns{grid-template-columns:1fr 1fr;margin-bottom:6px}
+#moves{list-style:none;padding:0;overflow-y:auto;font-family:ui-monospace,Consolas,monospace;font-size:.95rem;line-height:1.5}
+#moves li{display:grid;grid-template-columns:2.4em 1fr 1fr;padding:3px 8px;border-radius:6px}
+#moves li:nth-child(odd){background:#ffffff08}#moves li b{opacity:.5;font-weight:400}#moves li.cur{background:#41f0ff22}
+#gmenu .card{background:#000;border:4px solid #00f0ff;border-radius:0;box-shadow:6px 6px 0 var(--mag);font-family:"Press Start 2P",monospace;text-transform:uppercase;text-align:center;width:min(92vw,380px)}
+#gmenu h2{color:var(--yel);font-size:1rem;margin:0 0 14px;opacity:1;text-shadow:3px 3px 0 #7a6a00}
+#gmenu .menu{width:100%;gap:2px}
+#gmenu .card button.menu-btn{width:auto;margin:0;padding:12px 0;border:0;border-radius:0;background:none;color:#fff;font-size:.8rem}
+#gmenu .card button.menu-btn:focus{color:var(--yel)}
+#gmenu .sub{font-size:.5rem;line-height:1.8;margin-top:14px;color:#9ab}

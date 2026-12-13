@@ -5,9 +5,9 @@
   const { startPos, legal, make, status, bestMove, sqName, VAL } = Chess;
   const GLYPH = { K:'♚', Q:'♛', R:'♜', B:'♝', N:'♞', P:'♟' }, START = { Q:1, R:2, B:2, N:2, P:8 };
   const LEVEL_NAME = { 1:'Easy', 2:'Medium', 3:'Hard' };
-  const cfg = { level:'2', side:'w', oside:'r' };
+  const cfg = { level:'2', side:'w', oside:'r', limit:'60', olimit:'60' };
   const online = { host:false, code:'', again:false, remote:false, oppName:'' };
-  let mode = 'ai', state, past, moveLog, sel, targets, lastMove, busy, aiTimer, me, flipped, over, result, lastSeen = 0, pendingNext = null;
+  let mode = 'ai', state, past, moveLog, sel, targets, lastMove, busy, aiTimer, me, flipped, over, result, lastSeen = 0, pendingNext = null, limit = 0, deadline = 0, pausedAt = 0, clockTimer;
   const boardEl = $('board'), statusEl = $('status'), movesEl = $('moves');
   const opp = c => c === 'w' ? 'b' : 'w', pickSide = s => s === 'r' ? (Math.random() < .5 ? 'w' : 'b') : s;
   const myName = () => { try { return localStorage.getItem('nc_name') || ''; } catch (e) { return ''; } };
@@ -20,6 +20,7 @@
 
   /* ---------- navigation ---------- */
   function show(id) {
+    $('gmenu').hidden = true;
     if (id === 'menu' || id === 'aiSetup' || id === 'help') { Net.close(); clearTimeout(aiTimer); resetLobby(); }
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
     document.body.classList.toggle('retro', id !== 'game');
@@ -34,8 +35,11 @@
   // Keyboard: arrows move through menu items, Escape goes back.
   document.addEventListener('keydown', e => {
     if (!$('nameDlg').hidden) { if (e.key === 'Escape') saveName(true); return; }
-    const scr = document.querySelector('.screen.active'); if (!scr || scr.id === 'game') return;
-    if (e.key === 'Escape' && scr.id !== 'menu') return show('menu');
+    let scr = document.querySelector('.screen.active'); if (!scr) return;
+    if (scr.id === 'game') {
+      if (!$('gmenu').hidden) { if (e.key === 'Escape') return closeGMenu(); scr = $('gmenu'); }
+      else { if (e.key === 'Escape' && $('promo').hidden && $('end').hidden) openGMenu(); return; }
+    } else if (e.key === 'Escape' && scr.id !== 'menu') return show('menu');
     const dir = { ArrowDown:1, ArrowRight:1, ArrowUp:-1, ArrowLeft:-1 }[e.key]; if (!dir) return;
     const a = document.activeElement;
     if (a === $('codeIn') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
@@ -56,18 +60,18 @@
   for (let i = 0; i < 64; i++) { const b = document.createElement('button'); b.type = 'button'; cells.push(b); boardEl.appendChild(b); }
   boardEl.addEventListener('click', e => { const b = e.target.closest('button[data-sq]'); if (b) onSquare(Number(b.dataset.sq)); });
 
-  function startGame(color) {
+  function startGame(color, lim) {
     clearTimeout(aiTimer);
     state = startPos(); past = []; moveLog = []; sel = null; targets = []; lastMove = null;
     busy = false; over = false; result = ''; me = color; flipped = me === 'b';
-    online.again = online.remote = false;
+    online.again = online.remote = false; limit = lim || 0; pausedAt = 0;
     $('end').hidden = true; $('promo').hidden = true;
     const on = mode === 'online';
-    $('undoBtn').hidden = $('restartBtn').hidden = on; $('resignBtn').hidden = !on;
+    $('undoBtn').hidden = $('restartBtn').hidden = on; $('gmNote').hidden = !(on && limit);
     lastSeen = Date.now();
-    show('game'); render(); maybeAI();
+    show('game'); resetClock(); render(); maybeAI();
   }
-  const startAI = () => { mode = 'ai'; startGame(pickSide(cfg.side)); };
+  const startAI = () => { mode = 'ai'; startGame(pickSide(cfg.side), Number(cfg.limit)); };
 
   function san(s, m, n) {
     if (m.castle) return m.castle === 'K' ? 'O-O' : 'O-O-O';
@@ -92,10 +96,58 @@
   }
 
   function updateInfo() {
+    $('info').textContent = (mode === 'online' ? `Online · Lobby ${online.code}` : `vs Computer (${LEVEL_NAME[cfg.level]})`) + (limit ? ` · ${limit}s per move` : '');
+    $('link').hidden = mode !== 'online';
+  }
+
+  // Player cards: name, captured pieces, material lead and clock for each side.
+  function paintCards() {
     const on = mode === 'online', nm = c => c === me ? (myName() || 'You') : on ? (online.oppName || 'Opponent') : 'Computer';
-    $('info').textContent = on ? `Online · Lobby ${online.code}` : `vs Computer (${LEVEL_NAME[cfg.level]})`;
-    $('players').textContent = `${nm('w')} (White) vs ${nm('b')} (Black)`;
-    $('link').hidden = !on;
+    const lb = lost('b'), lw = lost('w'), adv = lb.worth - lw.worth, top = flipped ? 'w' : 'b';
+    [['Top', top], ['Bot', opp(top)]].forEach(([k, c]) => {
+      const card = $('card' + k), cap = c === 'w' ? lb : lw, lead = c === 'w' ? adv : -adv, n = card.querySelector('.pname');
+      card.className = 'pcard ' + c + (state.turn === c && !over ? ' turn' : '');
+      n.textContent = nm(c); const s = document.createElement('small'); s.textContent = c === 'w' ? 'White' : 'Black'; n.appendChild(s);
+      card.querySelector('.ptray').innerHTML = `<span class="${opp(c)}">${cap.out}</span>` + (lead > 0 ? `<small>+${Math.round(lead)}</small>` : '');
+    });
+  }
+
+  /* ---------- move clock ---------- */
+  function resetClock() {
+    clearInterval(clockTimer); pausedAt = 0; deadline = Date.now() + limit * 1000;
+    if (limit) clockTimer = setInterval(tick, 250);
+  }
+  function paintClocks() {
+    const top = flipped ? 'w' : 'b';
+    [['Top', top], ['Bot', opp(top)]].forEach(([k, c]) => {
+      const card = $('card' + k), clk = card.querySelector('.pclock'), bar = card.querySelector('.bar');
+      clk.hidden = bar.hidden = !limit; if (!limit) return;
+      const running = !over && state.turn === c && (mode === 'online' || c === me), ms = Math.max(0, deadline - Date.now()), secs = Math.ceil(ms / 1000);
+      clk.textContent = (running ? secs : limit) + 's';
+      clk.className = 'pclock' + (running ? (secs <= 5 ? ' low' : '') : ' idle');
+      bar.style.width = running ? (ms / (limit * 1000) * 100) + '%' : '0';
+    });
+  }
+  // Running out of time loses the game. Online, the opponent's clock gets 3s of grace for network delay.
+  function tick() {
+    if (over || !limit || !$('game').classList.contains('active')) return;
+    if (mode === 'ai' && (!$('gmenu').hidden || state.turn !== me)) return;
+    const mineTurn = state.turn === me, grace = mode === 'online' && !mineTurn ? 3000 : 0;
+    if (deadline - Date.now() + grace <= 0) {
+      if (mineTurn) { Net.send({ t:'timeout' }); endGame('Time’s up. You lose.'); }
+      else endGame(`${oppLabel()} ran out of time. You win!`);
+      return render();
+    }
+    paintClocks();
+  }
+  function openGMenu() {
+    if ($('game').classList.contains('active') === false) return;
+    $('gmenu').hidden = false; if (mode === 'ai') pausedAt = Date.now();
+    const f = $('gmenu').querySelector('.menu-btn:not([hidden])'); if (f) f.focus();
+  }
+  function closeGMenu() {
+    $('gmenu').hidden = true;
+    if (pausedAt) { deadline += Date.now() - pausedAt; pausedAt = 0; }
   }
 
   function render() {
@@ -113,12 +165,16 @@
     if (st.over && !over) endGame(st.stale ? 'Draw by stalemate' : mine ? `Checkmate. ${oppLabel()} wins.` : 'Checkmate. You win!');
     statusEl.textContent = result || (busy ? 'Computer is thinking…' : st.check ? (mine ? 'You are in check' : `${oppLabel()} is in check`)
       : mine ? 'Your move' : `${oppLabel()}’s move`);
-    const lb = lost('b'), lw = lost('w'), diff = lb.worth - lw.worth;
-    $('trayB').innerHTML = lb.out + (diff > 0 ? `<small>+${Math.round(diff)}</small>` : '');
-    $('trayW').innerHTML = lw.out + (diff < 0 ? `<small>+${Math.round(-diff)}</small>` : '');
+    paintCards();
     movesEl.innerHTML = '';
-    for (let i = 0; i < moveLog.length; i += 2) { const li = document.createElement('li'); li.textContent = moveLog[i] + (moveLog[i + 1] ? '  ' + moveLog[i + 1] : ''); movesEl.appendChild(li); }
+    for (let i = 0; i < moveLog.length; i += 2) {
+      const li = document.createElement('li');
+      li.innerHTML = `<b>${i / 2 + 1}.</b><span>${moveLog[i]}</span><span>${moveLog[i + 1] || ''}</span>`;
+      if (i + 2 >= moveLog.length) li.className = 'cur';
+      movesEl.appendChild(li);
+    }
     movesEl.scrollTop = movesEl.scrollHeight;
+    paintClocks();
   }
 
   /* ---------- moving ---------- */
@@ -143,7 +199,7 @@
     moveLog.push(san(state, m, n)); past.push({ state, lastMove });
     if (mode === 'online' && !remote) Net.send({ t:'move', m:{ from:m.from, to:m.to, promo:m.promo || null } });
     state = n; lastMove = m; sel = null; targets = [];
-    render(); maybeAI();
+    resetClock(); render(); maybeAI();
   }
   function maybeAI() {
     if (mode !== 'ai' || state.turn === me || status(state).over) return;
@@ -154,7 +210,7 @@
     if (busy || !past.length) return;
     let n = Math.min(state.turn === me ? 2 : 1, past.length);
     while (n--) { const h = past.pop(); state = h.state; lastMove = h.lastMove; moveLog.pop(); }
-    over = false; result = ''; sel = null; targets = []; render(); maybeAI();
+    over = false; result = ''; sel = null; targets = []; resetClock(); render(); maybeAI();
   }
 
   /* ---------- online ---------- */
@@ -163,7 +219,7 @@
     lastSeen = Date.now();
     if (d.t === 'start') {
       mode = 'online'; online.host = false; online.oppName = cleanName(d.name);
-      Net.send({ t:'name', name:myName() }); startGame(d.you);
+      Net.send({ t:'name', name:myName() }); startGame(d.you, Number(d.limit) || 0);
     }
     else if (d.t === 'name') { online.oppName = cleanName(d.name); if ($('game').classList.contains('active')) render(); }
     else if (d.t === 'move' && !over && d.m && state.turn !== me) {
@@ -174,6 +230,7 @@
       }
     }
     else if (d.t === 'resign' && !over) { endGame(`${oppLabel()} resigned. You win!`); render(); }
+    else if (d.t === 'timeout' && !over) { endGame(`${oppLabel()} ran out of time. You win!`); render(); }
     else if (d.t === 'again') { online.remote = true; tryRematch(); }
   }
   function onNetClosed() {
@@ -184,7 +241,7 @@
     $('createBtn').disabled = $('joinBtn').disabled = true; msg('Creating lobby…'); online.host = true; online.oppName = '';
     Net.host({
       ready: code => { online.code = code; $('lobbyCode').textContent = code; $('copyBtn').textContent = 'Copy code'; $('lobby').hidden = false; msg('Waiting for an opponent to join…'); },
-      connected: () => { mode = 'online'; const mineCol = pickSide(cfg.oside); Net.send({ t:'start', you:opp(mineCol), name:myName() }); startGame(mineCol); },
+      connected: () => { mode = 'online'; const mineCol = pickSide(cfg.oside); const lim = Number(cfg.olimit); Net.send({ t:'start', you:opp(mineCol), name:myName(), limit:lim }); startGame(mineCol, lim); },
       data: onNet, closed: onNetClosed, error: e => { msg(e); resetLobby(); msg(e); }
     });
   }
@@ -195,7 +252,7 @@
   }
   function rematch() { online.again = true; Net.send({ t:'again' }); $('againBtn').hidden = true; $('endText').textContent = 'Waiting for opponent…'; tryRematch(); }
   function tryRematch() {
-    if (online.again && online.remote && online.host) { const next = opp(me); Net.send({ t:'start', you:me }); startGame(next); }
+    if (online.again && online.remote && online.host) { const next = opp(me); Net.send({ t:'start', you:me, name:myName(), limit }); startGame(next, limit); }
   }
 
   /* ---------- buttons ---------- */
@@ -205,6 +262,8 @@
   $('undoBtn').addEventListener('click', undo);
   $('flipBtn').addEventListener('click', () => { flipped = !flipped; render(); });
   $('resignBtn').addEventListener('click', () => { if (over) return; Net.send({ t:'resign' }); endGame('You resigned.'); render(); });
+  $('menuOpen').addEventListener('click', openGMenu);
+  $('gmenu').addEventListener('click', e => { if (e.target === $('gmenu') || e.target.closest('button')) closeGMenu(); });
   $('viewBtn').addEventListener('click', () => { $('end').hidden = true; });
   $('menuBtn').addEventListener('click', () => show('menu'));
   $('endMenuBtn').addEventListener('click', () => show('menu'));
