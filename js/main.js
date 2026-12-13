@@ -167,7 +167,7 @@
     });
   }
   function joinLobby() {
-    const code = $('codeIn').value.trim().toUpperCase();
+    const code = $('codeIn').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     if (code.length < 5) return msg('Enter the 5-character code.');
     $('createBtn').disabled = $('joinBtn').disabled = true; msg('Connecting…'); online.host = false; online.code = code;
     Net.join(code, { connected: () => msg('Connected. Waiting for the host to start…'), data: onNet, closed: onNetClosed, error: e => { resetLobby(); msg(e); } });
@@ -189,6 +189,7 @@
   $('endMenuBtn').addEventListener('click', () => show('menu'));
   $('createBtn').addEventListener('click', createLobby);
   $('joinBtn').addEventListener('click', joinLobby);
+  $('codeIn').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
   $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') joinLobby(); });
   $('copyBtn').addEventListener('click', () => {
     const done = () => { $('copyBtn').textContent = 'Copied'; };
