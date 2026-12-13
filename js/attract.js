@@ -32,7 +32,7 @@ const Attract = (() => {
     draw();
   }
   function start() { if (timer) return; if (!st) reset(); draw(); timer = setInterval(step, 1100); }
-  function stop() { clearInterval(timer); timer = null; }
+  function stop() { clearInterval(timer); timer = null; g.clearRect(0, 0, cv.width, cv.height); }
   addEventListener('resize', () => { if (timer) draw(); });
-  return { start, stop };
+  return { start, stop, SPR };
 })();

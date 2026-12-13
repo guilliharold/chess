@@ -7,7 +7,7 @@
   const LEVEL_NAME = { 1:'Easy', 2:'Medium', 3:'Hard' };
   const cfg = { level:'2', side:'w', oside:'r', limit:'60', olimit:'60' };
   const online = { host:false, code:'', again:false, remote:false, oppName:'' };
-  let mode = 'ai', state, past, moveLog, sel, targets, lastMove, busy, aiTimer, me, flipped, over, result, lastSeen = 0, pendingNext = null, limit = 0, deadline = 0, pausedAt = 0, clockTimer;
+  let mode = 'ai', state, past, moveLog, sel, targets, lastMove, busy, aiTimer, me, flipped, over, result, lastSeen = 0, pendingNext = null, limit = 0, deadline = 0, pausedAt = 0, clockTimer, lastTick = -1;
   const boardEl = $('board'), statusEl = $('status'), movesEl = $('moves');
   const opp = c => c === 'w' ? 'b' : 'w', pickSide = s => s === 'r' ? (Math.random() < .5 ? 'w' : 'b') : s;
   const myName = () => { try { return localStorage.getItem('nc_name') || ''; } catch (e) { return ''; } };
@@ -21,17 +21,18 @@
   /* ---------- navigation ---------- */
   function show(id) {
     $('gmenu').hidden = true;
-    if (id === 'menu' || id === 'aiSetup' || id === 'help') { Net.close(); clearTimeout(aiTimer); resetLobby(); }
+    if (id === 'menu' || id === 'aiSetup' || id === 'help' || id === 'settings') { Net.close(); clearTimeout(aiTimer); resetLobby(); }
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
-    document.body.classList.toggle('retro', id !== 'game');
+    document.body.classList.toggle('inmenu', id !== 'game');
     if (id === 'online') showWho();
-    if (id === 'game') Attract.stop(); else { Attract.start(); showWins(); }
+    if (id === 'settings') $('setName').value = myName();
+    if (id === 'game') Attract.stop(); else { Settings.get('demo') === 'on' ? Attract.start() : Attract.stop(); showWins(); }
     const f = $(id).querySelector(id === 'menu' ? '.menu-btn' : 'button:not(.back)');
     if (id !== 'game' && f) f.focus({ preventScroll: true });
   }
   const wins = () => { try { return Number(localStorage.getItem('nc_wins')) || 0; } catch (e) { return 0; } };
   const showWins = () => { $('wins').textContent = String(wins()).padStart(3, '0'); };
-  document.querySelectorAll('.menu-btn').forEach(b => b.addEventListener('mouseenter', () => b.focus()));
+  document.querySelectorAll('.menu-btn').forEach(b => { b.addEventListener('mouseenter', () => b.focus()); b.addEventListener('focus', () => Sfx.play('blip')); });
   // Keyboard: arrows move through menu items, Escape goes back.
   document.addEventListener('keydown', e => {
     if (!$('nameDlg').hidden) { if (e.key === 'Escape') saveName(true); return; }
@@ -42,7 +43,7 @@
     } else if (e.key === 'Escape' && scr.id !== 'menu') return show('menu');
     const dir = { ArrowDown:1, ArrowRight:1, ArrowUp:-1, ArrowLeft:-1 }[e.key]; if (!dir) return;
     const a = document.activeElement;
-    if (a === $('codeIn') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
+    if ((a === $('codeIn') || a === $('setName')) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
     const items = [...scr.querySelectorAll('button:not(.back):not(:disabled), input')].filter(x => !x.closest('[hidden]'));
     if (!items.length) return;
     e.preventDefault(); items[(items.indexOf(a) + dir + items.length) % items.length].focus();
@@ -50,6 +51,7 @@
   function resetLobby() { $('lobby').hidden = true; $('createBtn').disabled = $('joinBtn').disabled = false; msg(''); }
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
   document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
+    if (!seg.dataset.key) return;
     const b = e.target.closest('button'); if (!b) return;
     seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
     cfg[seg.dataset.key] = b.dataset.v;
@@ -78,14 +80,22 @@
     const t = s.board[m.from][1], cap = s.board[m.to] || m.ep, st = status(n);
     return (t === 'P' ? (cap ? 'abcdefgh'[m.from & 7] : '') : t) + (cap ? 'x' : '') + sqName(m.to) + (m.promo ? '=' + m.promo : '') + (st.mate ? '#' : st.check ? '+' : '');
   }
+  // Pieces are drawn as pixel sprites (shared with the menu demo) or as classic glyphs, per the Settings screen.
+  const spriteCache = {};
+  function pieceHTML(t) {
+    if (Settings.get('pieces') !== 'pixel') return GLYPH[t];
+    return spriteCache[t] || (spriteCache[t] = `<svg class="spr" viewBox="0 0 8 8" aria-hidden="true"><path d="${
+      Attract.SPR[t].map((row, y) => [...row].map((c, x) => c === 'X' ? `M${x} ${y}h1v1h-1z` : '').join('')).join('')}"/></svg>`);
+  }
   function lost(col) {
     let out = '', worth = 0;
-    for (const t in START) { const k = Math.max(0, START[t] - state.board.filter(p => p === col + t).length); out += GLYPH[t].repeat(k); worth += k * VAL[t]; }
+    for (const t in START) { const k = Math.max(0, START[t] - state.board.filter(p => p === col + t).length); out += pieceHTML(t).repeat(k); worth += k * VAL[t]; }
     return { out, worth };
   }
 
   function endGame(text) {
     over = true; result = text;
+    Sfx.play(/You win/.test(text) ? 'win' : /Draw/.test(text) ? 'blip' : 'lose');
     if (mode === 'ai' && /You win/.test(text)) { try { localStorage.setItem('nc_wins', wins() + 1); } catch (e) {} }
     setTimeout(() => {
       $('endText').textContent = text;
@@ -114,7 +124,7 @@
 
   /* ---------- move clock ---------- */
   function resetClock() {
-    clearInterval(clockTimer); pausedAt = 0; deadline = Date.now() + limit * 1000;
+    clearInterval(clockTimer); pausedAt = 0; lastTick = -1; deadline = Date.now() + limit * 1000;
     if (limit) clockTimer = setInterval(tick, 250);
   }
   function paintClocks() {
@@ -123,6 +133,7 @@
       const card = $('card' + k), clk = card.querySelector('.pclock'), bar = card.querySelector('.bar');
       clk.hidden = bar.hidden = !limit; if (!limit) return;
       const running = !over && state.turn === c && (mode === 'online' || c === me), ms = Math.max(0, deadline - Date.now()), secs = Math.ceil(ms / 1000);
+      if (running && c === me && secs > 0 && secs <= 5 && lastTick !== secs) { lastTick = secs; Sfx.play('tick'); }
       clk.textContent = (running ? secs : limit) + 's';
       clk.className = 'pclock' + (running ? (secs <= 5 ? ' low' : '') : ' idle');
       bar.style.width = running ? (ms / (limit * 1000) * 100) + '%' : '0';
@@ -158,9 +169,9 @@
       el.dataset.sq = i;
       el.className = 'sq ' + (((i >> 3) + (i & 7)) % 2 ? 'dark' : 'light')
         + (lastMove && (i === lastMove.from || i === lastMove.to) ? ' last' : '') + (i === sel ? ' sel' : '') + (i === king ? ' check' : '')
-        + (t ? (p || t.ep ? ' capture' : ' move') : '');
+        + (t && Settings.get('hints') === 'on' ? (p || t.ep ? ' capture' : ' move') : '');
       el.setAttribute('aria-label', sqName(i) + (p ? ' ' + (p[0] === 'w' ? 'white ' : 'black ') + p[1] : ''));
-      el.innerHTML = p ? `<span class="pc ${p[0]}">${GLYPH[p[1]]}</span>` : '';
+      el.innerHTML = p ? `<span class="pc ${p[0]}">${pieceHTML(p[1])}</span>` : '';
     });
     if (st.over && !over) endGame(st.stale ? 'Draw by stalemate' : mine ? `Checkmate. ${oppLabel()} wins.` : 'Checkmate. You win!');
     statusEl.textContent = result || (busy ? 'Computer is thinking…' : st.check ? (mine ? 'You are in check' : `${oppLabel()} is in check`)
@@ -189,17 +200,19 @@
   function askPromo(ms) {
     const box = $('promoBtns'); box.innerHTML = '';
     ms.forEach(m => {
-      const b = document.createElement('button'); b.innerHTML = `<span class="${me}">${GLYPH[m.promo]}</span>`;
+      const b = document.createElement('button'); b.innerHTML = `<span class="${me}">${pieceHTML(m.promo)}</span>`;
       b.onclick = () => { $('promo').hidden = true; play(m); }; box.appendChild(b);
     });
     $('promo').hidden = false;
   }
   function play(m, remote) {
-    const n = make(state, m);
+    const cap = !!(state.board[m.to] || m.ep), n = make(state, m);
     moveLog.push(san(state, m, n)); past.push({ state, lastMove });
     if (mode === 'online' && !remote) Net.send({ t:'move', m:{ from:m.from, to:m.to, promo:m.promo || null } });
     state = n; lastMove = m; sel = null; targets = [];
-    resetClock(); render(); maybeAI();
+    resetClock(); render();
+    Sfx.play(/[+#]$/.test(moveLog[moveLog.length - 1]) ? 'check' : cap ? 'capture' : 'move');
+    maybeAI();
   }
   function maybeAI() {
     if (mode !== 'ai' || state.turn === me || status(state).over) return;
@@ -297,6 +310,25 @@
   $('copyBtn').addEventListener('click', () => {
     const done = () => { $('copyBtn').textContent = 'Copied'; };
     navigator.clipboard ? navigator.clipboard.writeText(online.code).then(done, done) : done();
+  });
+  /* settings screen */
+  document.querySelectorAll('.sseg').forEach(seg => {
+    const k = seg.dataset.skey;
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === Settings.get(k)));
+    seg.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      Settings.set(k, b.dataset.v); Sfx.play('blip');
+      if (k === 'demo') Settings.get('demo') === 'on' ? Attract.start() : Attract.stop();
+    });
+  });
+  $('setName').addEventListener('change', () => {
+    try { localStorage.setItem('nc_name', cleanName($('setName').value)); localStorage.setItem('nc_named', '1'); } catch (e) {}
+    showWho();
+  });
+  $('resetWins').addEventListener('click', () => {
+    try { localStorage.setItem('nc_wins', '0'); } catch (e) {}
+    showWins(); $('resetWins').textContent = 'Wins reset';
   });
   show('menu');
 })();

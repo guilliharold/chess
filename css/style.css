@@ -62,8 +62,8 @@ header h1{font-size:2rem}
 .hud{position:fixed;top:14px;left:20px;right:20px;z-index:2;display:none;justify-content:space-between;font-size:.7rem;color:var(--yel)}
 .hud b{color:#fff;font-weight:400}
 body.retro{background:#000;font-family:"Press Start 2P",monospace;text-transform:uppercase}
-body.retro #attract{display:block}body.retro .hud{display:flex}
-body.retro::after{content:"";position:fixed;inset:0;z-index:60;pointer-events:none;
+body.inmenu #attract{display:block}body.inmenu .hud{display:flex}
+body.crt::after{content:"";position:fixed;inset:0;z-index:60;pointer-events:none;
   background:repeating-linear-gradient(transparent 0 2px,#0000003d 2px 4px),radial-gradient(ellipse at center,transparent 55%,#000000b8 100%)}
 .screen{z-index:1}
 .menu{width:min(92vw,520px);display:grid;justify-items:center;gap:6px;text-align:center}
@@ -106,8 +106,8 @@ body.retro .big.alt{background:#000;color:#fff;border:3px solid var(--mag);box-s
 #link{font-size:.85rem;margin-top:2px}#link.ok{color:#5dff9a}#link.bad{color:#ff5c7a}
 .linkbtn{background:none;border:0;color:var(--yel);font:inherit;text-decoration:underline;cursor:pointer;padding:0}
 .sub b{color:#fff;font-weight:400}
-#nameIn{width:100%;margin-top:16px;padding:13px 8px;text-align:center;font-family:inherit;font-size:.8rem;text-transform:none;color:#fff;background:#000;border:3px solid #fff;border-radius:0}
-#nameIn:focus{outline:none;border-color:var(--yel)}
+#nameIn,#setName{width:100%;margin-top:16px;padding:13px 8px;text-align:center;font-family:inherit;font-size:.8rem;text-transform:none;color:#fff;background:#000;border:3px solid #fff;border-radius:0}
+#nameIn:focus,#setName:focus{outline:none;border-color:var(--yel)}
 body.retro .overlay .card button:not(.big){border-radius:0;border:3px solid #fff;background:#000;color:#fff;font-size:.62rem;text-transform:uppercase}
 /* ---- in-game HUD: player cards, clocks, move table, game menu ---- */
 .pcard{position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;width:var(--bs);padding:10px 14px 12px;margin:10px 0;
@@ -132,3 +132,45 @@ body.retro .overlay .card button:not(.big){border-radius:0;border:3px solid #fff
 #gmenu .card button.menu-btn{width:auto;margin:0;padding:12px 0;border:0;border-radius:0;background:none;color:#fff;font-size:.8rem}
 #gmenu .card button.menu-btn:focus{color:var(--yel)}
 #gmenu .sub{font-size:.5rem;line-height:1.8;margin-top:14px;color:#9ab}
+/* ---- settings screen ---- */
+.srows{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;margin-top:8px}
+@media (max-width:600px){.srows{grid-template-columns:1fr}}
+#setName{margin-top:4px;text-transform:none}
+/* ---- themes + pieces ---- */
+:root{--pw:#f6f7ff;--pws:0 0 10px var(--cyan),0 2px 2px #0009;--pb:var(--pink);--pbs:0 0 10px #ff5ad688,0 2px 2px #0009;--gw:#41f0ff;--gb:#ff5ad6;--ol:#0000}
+body[data-theme=classic]{--sq-light:#e8d9b5;--sq-dark:#b58863;--pw:#fff;--pws:0 1px 0 #000,0 0 3px #000;--pb:#1b1b1b;--pbs:0 1px 0 #fff6;--gw:#000;--gb:#fff;--ol:#000}
+body[data-theme=green]{--sq-light:#0f3a14;--sq-dark:#04160a;--pw:#7dff9a;--pws:0 0 8px #33ff66;--pb:#1fb84a;--pbs:0 0 8px #1fb84a;--gw:#33ff66;--gb:#1fb84a}
+.pc.w,.ptray .w,#promoBtns .w{color:var(--pw);text-shadow:var(--pws)}
+.pc.b,.ptray .b,#promoBtns .b{color:var(--pb);text-shadow:var(--pbs)}
+.spr{width:1em;height:1em;display:block;fill:currentColor;shape-rendering:crispEdges}
+.w .spr{filter:drop-shadow(0 0 4px var(--gw)) drop-shadow(0 1px 0 var(--ol))}
+.b .spr{filter:drop-shadow(0 0 4px var(--gb)) drop-shadow(0 1px 0 var(--ol))}
+.ptray .spr{display:inline-block;width:1.1em;height:1.1em;vertical-align:middle;margin-right:2px}
+.sq{font-size:calc(var(--bs) / 8 * .68)}
+.sq,.ptray,#promoBtns button{font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",system-ui,sans-serif}
+:root{--bs:max(300px,min(90vw,560px,calc(100vh - 420px)))}
+/* ---- retro game screen (HUD) ---- */
+body.retro header h1{font-size:1.3rem;font-weight:400;color:var(--cyan);text-shadow:3px 3px 0 #0040a0;letter-spacing:.04em}
+body.retro #info{font-size:.5rem;color:#9ab;opacity:1;margin-top:8px}
+body.retro #status{font-size:.72rem;color:var(--yel);margin-top:8px;min-height:1.6em}
+body.retro #link{font-size:.5rem;margin-top:6px}
+.pcard{border-radius:0;background:#000;border:4px solid #fff;box-shadow:none;padding:10px 12px 14px;margin:12px 0;opacity:.7}
+.pcard.w{border-color:var(--cyan)}.pcard.b{border-color:var(--mag)}
+.pcard.turn,.pcard.b.turn{opacity:1;box-shadow:6px 6px 0 var(--yel)}
+.pname{font-size:.68rem;font-weight:400;color:#fff;line-height:1.6}
+.pname small{font-size:.5rem;color:#9ab;margin-left:10px;opacity:1}
+.pcard.turn .pname::before{content:"▶ ";color:var(--yel);animation:blink .8s steps(1) infinite}
+.pclock{font-family:inherit;font-weight:400;font-size:1.15rem;color:var(--yel);min-width:3.4em}
+.pclock.idle{opacity:.5;color:#fff}.pclock.low{color:#ff3b5c}
+.ptray{min-height:24px;font-size:18px}.ptray small{font-family:inherit;font-size:.55rem;color:var(--yel)}
+.bar{height:6px;background:repeating-linear-gradient(90deg,var(--cyan) 0 8px,transparent 8px 10px)}
+.pcard.b .bar{background:repeating-linear-gradient(90deg,var(--mag) 0 8px,transparent 8px 10px)}
+#board{border-radius:0;border:4px solid #fff;box-shadow:6px 6px 0 var(--mag)}
+.panel{background:#000;backdrop-filter:none;border:4px solid var(--cyan);border-radius:0;box-shadow:6px 6px 0 var(--mag);padding:16px}
+.btns button{border:3px solid #fff;border-radius:0;background:#000;color:#fff;font-size:.55rem;padding:10px 4px;text-transform:uppercase;font-weight:400}
+.btns button:hover,.btns button:focus-visible{background:var(--yel);border-color:var(--yel);color:#000}
+#moves{font-family:inherit;font-size:.58rem;line-height:1.9}
+#moves li{border-radius:0;grid-template-columns:2.6em 1fr 1fr;padding:4px 6px}
+#moves li:nth-child(odd){background:#ffffff0f}#moves li.cur{background:none;color:var(--yel)}
+#promoBtns button{border-radius:0;border:3px solid #fff;background:#000}
+body.retro .card.wide h2,body.retro #aiSetup h2,body.retro #help h2{margin-top:16px}
